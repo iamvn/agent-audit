@@ -85,7 +85,9 @@ try {
   strict.close();
 
   // Footer and About page
-  assert.match(await page.textContent('.site-footer'), /© \d{4} Vinay Bharti/);
+  assert.match(await page.textContent('.site-footer'), /© \d{4} · Developed by Vinay Bharti/);
+  assert.doesNotMatch(await page.textContent('.site-footer'), /reserved/);
+  assert.equal(await page.getAttribute('.site-footer a[href*="issues"]', 'href'), 'https://github.com/iamvn/agent-audit/issues/new');
   await page.click('.site-footer a[href="/about"]');
   await page.waitForURL(/\/about$/);
   assert.match(await page.textContent('h1'), /second kind of visitor/);
