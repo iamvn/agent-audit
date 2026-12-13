@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent audit: see your website through an AI agent’s eyes</title>
+  <meta name="description" content="Check whether ChatGPT, Gemini, Claude and Perplexity can find, read and use your website. Free score and a list of fixes in under a minute.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">See your website through an AI agent’s eyes.</h1>
+      <p class="lede">More and more customers ask an AI assistant instead of searching. Find out whether ChatGPT, Gemini, Claude and Perplexity can find your site, read it and use it, and what to fix if they can't.</p>
+
+      <form id="scan-form" novalidate>
+        <label for="url" class="visually-hidden">Website address</label>
+        <div class="bar" id="bar">
+          <span class="bar-scheme" aria-hidden="true">https://</span>
+          <input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="yourbusiness.com" required>
+          <button type="submit" id="run">Run audit</button>
+          <span class="scanline" aria-hidden="true"></span>
+        </div>
+        <p class="field-error" id="url-error" role="alert"></p>
+
+        <div class="live">
+          <label class="switch">
+            <input type="checkbox" id="live" role="switch" aria-describedby="live-note">
+            <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+            <span class="switch-label">Also ask the AI assistants</span>
+          </label>
+          <p class="note" id="live-note">Asks the assistants real customer questions and checks whether your site comes up. Takes about a minute longer.</p>
+
+          <div class="live-fields" id="live-fields" hidden>
+            <div class="field">
+              <label for="service">What the business does</label>
+              <input id="service" type="text" placeholder="dental clinic" maxlength="100">
+            </div>
+            <div class="field">
+              <label for="area">Where it is</label>
+              <input id="area" type="text" placeholder="Baner, Pune" maxlength="100">
+            </div>
+            <p class="assistants" id="assistants"></p>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="progress" id="progress" hidden aria-live="polite">
+      <h2 id="progress-title">Auditing</h2>
+      <ol class="steps" id="steps"></ol>
+      <p class="current" id="current"></p>
+    </section>
+
+    <section class="result" id="result" hidden>
+      <div class="result-head">
+        <h2 id="result-title" tabindex="-1">Report</h2>
+        <div class="actions">
+          <button type="button" id="print">Save as PDF</button>
+          <a id="open-report" target="_blank" rel="noopener">Open full page</a>
+          <a id="download-json">Download data</a>
+          <button type="button" id="again" class="quiet">Audit another site</button>
+        </div>
+      </div>
+      <iframe id="report" title="Audit report"></iframe>
+    </section>
+
+    <section class="explain" id="explain" aria-labelledby="explain-title">
+      <h2 id="explain-title">What the audit checks</h2>
+      <dl>
+        <div><dt>Found</dt><dd>Whether AI bots are allowed in, and whether search engines list your pages with clear titles.</dd></div>
+        <div><dt>Readable</dt><dd>Whether your pages show their text without JavaScript, load fast and don't block AI visitors.</dd></div>
+        <div><dt>Complete</dt><dd>Whether your phone, address, hours and prices are on the page as text an assistant can quote.</dd></div>
+        <div><dt>Usable</dt><dd>Whether buttons and forms are labelled so an assistant can book or enquire for a customer.</dd></div>
+      </dl>
+    </section>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
