@@ -1,8 +1,8 @@
 // Web app: serves the page in public/ and runs audits.
-//   POST /api/scans   { url, live, service, area, pages }
+//   POST /api/scans   { url, siteType, live, service, area, pages }
 //                     → a stream of Server-Sent Events in the same response:
 //                       queued, progress, done ({ result, reportHtml }), failed
-//   GET  /api/config  which AI assistants have API keys
+//   GET  /api/config  which AI assistants have API keys, and the site types
 // Each scan lives entirely inside one request, so the server keeps no state between
 // requests and can run as several instances (e.g. on Vercel).
 import http from 'node:http';
@@ -14,6 +14,7 @@ import net from 'node:net';
 import { audit, normaliseInput } from '../src/index.js';
 import { renderHtmlReport } from '../src/report.js';
 import { PROVIDERS } from '../src/live.js';
+import { SITE_TYPES } from '../src/classify.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -42,6 +43,7 @@ export function createServer({
       audit(job.input.url, {
         maxPages: job.input.pages,
         live: job.input.live ? { service: job.input.service, area: job.input.area, queries: [] } : false,
+        siteType: job.input.siteType,
         log: (message) => emit(job, 'progress', { message }),
       })
         .then((result) => emit(job, 'done', { result, reportHtml: renderHtmlReport(result, { brand, contact }) }))
@@ -82,7 +84,8 @@ export function createServer({
     const service = clean(body.service);
     const area = clean(body.area);
     if (live && !PROVIDERS.some((p) => process.env[p.env])) return json(res, 400, { error: 'The live AI test needs at least one AI API key on the server.' });
-    if (live && (!service || !area)) return json(res, 400, { error: 'For the live AI test, add what the business does and where it is.' });
+    if (live && !service) return json(res, 400, { error: 'For the live AI test, add what the site offers.' });
+    const siteType = SITE_TYPES[body.siteType] ? body.siteType : 'auto';
     const pages = Math.min(10, Math.max(1, Number(body.pages) || 5));
 
     recent.push(now);
@@ -90,7 +93,7 @@ export function createServer({
     // Pass on what the person typed: without a scheme, the scanner tries https first, then http for older sites.
     const typed = String(body.url).trim().slice(0, 500);
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
-    const job = { res, input: { url: typed, live, service, area, pages }, cancelled: false };
+    const job = { res, input: { url: typed, live, service, area, pages, siteType }, cancelled: false };
     job.ping = setInterval(() => res.write(': ping\n\n'), 15000);
     res.on('close', () => {
       job.cancelled = true;
@@ -105,7 +108,10 @@ export function createServer({
       const { pathname } = new URL(req.url, 'http://x');
       if (req.method === 'POST' && pathname === '/api/scans') return await createScan(req, res);
       if (req.method === 'GET' && pathname === '/api/config') {
-        return json(res, 200, { assistants: PROVIDERS.map((p) => ({ id: p.id, name: p.name, ready: !!process.env[p.env] })) });
+        return json(res, 200, {
+          assistants: PROVIDERS.map((p) => ({ id: p.id, name: p.name, ready: !!process.env[p.env] })),
+          siteTypes: Object.entries(SITE_TYPES).map(([id, t]) => ({ id, label: t.label, examples: t.examples })),
+        });
       }
       if (req.method === 'GET') return await serveStatic(pathname, res);
       text(res, 405, 'Method not allowed');

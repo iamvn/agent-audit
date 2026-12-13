@@ -6,14 +6,16 @@ import { startBrowser, renderPage } from './render.js';
 import { runChecks } from './checks.js';
 import { score } from './score.js';
 import { runLiveTest, extractSiteFacts } from './live.js';
+import { classifySite, manualType, SITE_TYPES } from './classify.js';
 
 /**
  * Audit how well a website works for AI agents.
  * @param {string} input  URL or bare domain
  * @param {{maxPages?: number, render?: boolean, log?: (msg: string) => void,
- *   live?: false | {service?: string, area?: string, queries?: string[], name?: string}}} opts
+ *   live?: false | {service?: string, area?: string, queries?: string[], name?: string},
+ *   siteType?: 'auto' | 'local' | 'store' | 'docs' | 'blog' | 'saas' | 'other'}} opts
  */
-export async function audit(input, { maxPages = 5, render = true, live = false, log = () => {} } = {}) {
+export async function audit(input, { maxPages = 5, render = true, live = false, siteType = 'auto', log = () => {} } = {}) {
   const startedAt = new Date();
   const homeUrl = normaliseInput(input);
 
@@ -64,21 +66,32 @@ export async function audit(input, { maxPages = 5, render = true, live = false, 
     if (browser) await browser.close();
   }
 
+  const site = SITE_TYPES[siteType] && siteType !== 'auto' ? manualType(siteType) : classifySite({ host, pages });
+  log(`Site type: ${site.label}${site.confidence === 'set by hand' ? ' (set by hand)' : ''}`);
+
+  // Docs and blogs: can agents get a clean Markdown copy of a page?
+  let markdownProbe = null;
+  if (site.type === 'docs' || site.type === 'blog') {
+    const target = pages.find((p) => p.raw.ok && p.url !== base.href)?.url || base.href;
+    const res = await fetchAs(target, { accept: 'text/markdown, text/plain;q=0.5' });
+    markdownProbe = { url: target, contentType: res.contentType, negotiated: /markdown/i.test(res.contentType), alternate: pages.find((p) => p.parsed?.signals?.markdownAlternate)?.parsed.signals.markdownAlternate || null };
+  }
+
   const businessName = (live && live.name) || pages[0]?.parsed?.siteName || nameFromTitle(pages[0]?.parsed?.title) || host;
   let liveResult = null;
   if (live) {
     log('Running live AI test');
     const texts = pages.flatMap((p) => [p.parsed?.text || '', p.rendered?.ok ? p.rendered.text : '']);
-    liveResult = await runLiveTest({ host, name: businessName, siteFacts: extractSiteFacts(texts), service: live.service, area: live.area, queries: live.queries || [], log });
+    liveResult = await runLiveTest({ host, name: businessName, siteFacts: extractSiteFacts(texts), service: live.service, area: live.area, queries: live.queries || [], siteType: site.type, log });
   }
 
-  const checks = runChecks({ host, homeUrl: base.href, robotsInfo, sitemap, pages, botProbes, browserProbe: home, httpProbe, llms, rendered: !!browser, live: liveResult, businessName, liveOptions: live || null });
+  const checks = runChecks({ host, homeUrl: base.href, robotsInfo, sitemap, pages, botProbes, browserProbe: home, httpProbe, llms, rendered: !!browser, live: liveResult, businessName, liveOptions: live || null, siteType: site.type, markdownProbe });
   const scores = score(checks);
 
   return {
     tool: 'agent-audit',
     version: '0.1.0',
-    site: { input, url: base.href, host, name: businessName },
+    site: { input, url: base.href, host, name: businessName, type: site.type, typeLabel: site.label, typeConfidence: site.confidence, typeReasons: site.reasons },
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
     rendered: !!browser,

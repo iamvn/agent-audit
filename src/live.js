@@ -135,19 +135,33 @@ export function sourceDomain(src) {
 
 const sameSite = (domain, host) => domain === host || domain.endsWith(`.${host}`);
 
-/** Build the questions to ask. */
-export function buildQueries({ name, service, area, queries = [] }) {
+/** Build the questions to ask. Questions depend on the kind of site. */
+export function buildQueries({ name, service, area, queries = [], siteType = 'local' }) {
   const visibility = [...queries];
-  if (service && area) {
-    visibility.push(
-      `What is the best ${service} in ${area}?`,
-      `Recommend a good ${service} near ${area}, with prices if you can find them.`,
-      `Which ${service} in ${area} is open on Sunday? Give me a phone number.`,
-    );
-  }
   const where = area ? ` in ${area}` : '';
+  if (service) {
+    if (siteType === 'local') {
+      const place = area || 'my area';
+      visibility.push(
+        `What is the best ${service} in ${place}?`,
+        `Recommend a good ${service} near ${place}, with prices if you can find them.`,
+        `Which ${service} in ${place} is open on Sunday? Give me a phone number.`,
+      );
+    } else if (siteType === 'store') {
+      visibility.push(`Where can I buy ${service} online${where}?`, `Recommend the best ${service} to buy${where}, with prices.`, `Which online shops sell good ${service}${where}?`);
+    } else if (siteType === 'docs') {
+      visibility.push(`How do I get started with ${service}?`, `Where is the official documentation for ${service}?`, `Show me an example of using ${service}.`);
+    } else if (siteType === 'blog') {
+      visibility.push(`What are the best articles about ${service}?`, `Explain ${service} and link to good sources.`, `What's the latest news on ${service}?`);
+    } else {
+      visibility.push(`What is the best ${service}${where}?`, `Compare the top ${service} options${where}, with pricing.`, `Which ${service} would you recommend for a small team${where}?`);
+    }
+  }
   const brand = `Tell me about ${name}${where}. Is it any good?`;
-  const facts = `What are the phone number, full address and opening hours of ${name}${where}?`;
+  // Fact-checking compares phone numbers and pincodes, which only local businesses and stores publish.
+  const facts = siteType === 'local' ? `What are the phone number, full address and opening hours of ${name}${where}?`
+    : siteType === 'store' ? `What is the customer support phone number or email of ${name}, and where are they based?`
+    : null;
   return { visibility: [...new Set(visibility)], brand, facts };
 }
 
@@ -194,15 +208,16 @@ export function extractSiteFacts(texts) {
  * Run the live test.
  * @returns {Promise<{providers, queries, runs, summary}>}
  */
-export async function runLiveTest({ host, name, siteFacts, service, area, queries, location = {}, log = () => {} }) {
+export async function runLiveTest({ host, name, siteFacts, service, area, queries, siteType = 'local', location = {}, log = () => {} }) {
   const loc = { country: 'IN', timezone: 'Asia/Kolkata', ...location };
+  if (!area) delete loc.city;
   if (!loc.city && area) loc.city = area.split(',').map((s) => s.trim()).filter(Boolean).pop();
   const active = PROVIDERS.filter((p) => process.env[p.env]);
-  const q = buildQueries({ name, service, area, queries });
+  const q = buildQueries({ name, service, area, queries, siteType });
   const plan = [
     ...q.visibility.map((text) => ({ kind: 'visibility', text })),
     { kind: 'brand', text: q.brand },
-    { kind: 'facts', text: q.facts },
+    ...(q.facts ? [{ kind: 'facts', text: q.facts }] : []),
   ];
 
   const runs = [];

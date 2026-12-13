@@ -44,7 +44,8 @@ form.addEventListener('submit', async (e) => {
   const live = liveToggle.checked;
   const service = $('service').value.trim();
   const area = $('area').value.trim();
-  if (live && (!service || !area)) return showError('For the live AI test, add what the business does and where it is.');
+  const siteType = $('site-type').value;
+  if (live && !service) return showError('For the live AI test, add what the site offers.');
 
   setBusy(true);
   buildSteps(live);
@@ -59,7 +60,7 @@ form.addEventListener('submit', async (e) => {
     const res = await fetch('/api/scans', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url, live, service, area }),
+      body: JSON.stringify({ url, siteType, live, service, area }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -113,6 +114,7 @@ const STEPS = [
   { id: 'robots', label: 'Read robots.txt and the sitemap', match: /^Reading robots/ },
   { id: 'bots', label: 'Visit as the ChatGPT, Claude and Perplexity bots', match: /^Testing access/ },
   { id: 'pages', label: 'Read the key pages in a real browser', match: /^Page \d+\/\d+|^No Chrome|^playwright/ },
+  { id: 'type', label: 'Work out what kind of site it is', match: /^Site type/ },
   { id: 'live', label: 'Ask the AI assistants', match: /^Running live AI test|^(ChatGPT|Perplexity|Gemini|Claude)/, liveOnly: true },
   { id: 'report', label: 'Write the report', match: /^$/ },
 ];
@@ -135,7 +137,7 @@ function setStep(id) {
 function onProgress(message) {
   const step = activeSteps.find((s) => s.match.test(message));
   if (step) setStep(step.id);
-  current.textContent = message.replace(/^Page (\d+)\/(\d+): /, 'Page $1 of $2: ');
+  current.textContent = message.replace(/^Page (\d+)\/(\d+): /, 'Page $1 of $2: ').replace(/^Site type: /, 'Looks like: ');
 }
 
 function finishSteps() {
@@ -151,6 +153,7 @@ function finishSteps() {
 
 function showReport(result, reportHtml) {
   $('result-title').textContent = `Report for ${result.site.host}`;
+  $('result-type').textContent = `${result.site.typeLabel}${result.site.typeConfidence === 'set by hand' ? ' (set by hand)' : ''}`;
   if (reportUrl) URL.revokeObjectURL(reportUrl);
   if (jsonUrl) URL.revokeObjectURL(jsonUrl);
   reportUrl = URL.createObjectURL(new Blob([reportHtml], { type: 'text/html' }));

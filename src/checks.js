@@ -42,7 +42,11 @@ export function runChecks(ctx) {
 
 // ---------- 1. Found ----------
 
-function foundChecks({ host, homeUrl, robotsInfo, sitemap, pages }) {
+const TYPE_LABEL = { local: 'local businesses', store: 'online stores', docs: 'documentation sites', blog: 'blogs and news sites', saas: 'software sites', other: 'this kind of site' };
+const notRelevant = (id, category, title, impact, siteType) =>
+  check(id, category, title, impact, 'low', 'skip', `Not relevant for ${TYPE_LABEL[siteType] || 'this kind of site'}.`);
+
+function foundChecks({ host, homeUrl, robotsInfo, sitemap, pages, siteType }) {
   const out = [];
   const q = encodeURIComponent(`site:${host}`);
   out.push(
@@ -110,9 +114,11 @@ function foundChecks({ host, homeUrl, robotsInfo, sitemap, pages }) {
   );
 
   out.push(
-    check('gbp', 'found', 'Google Business profile complete', 'high', 'low', 'manual',
-      'For local businesses, assistants pull hours, phone, address and reviews from the Google Business profile.',
-      'Claim the profile; fill hours, phone, website link, categories, services and photos; keep it in sync with the site.'),
+    siteType === 'local'
+      ? check('gbp', 'found', 'Google Business profile complete', 'high', 'low', 'manual',
+          'For local businesses, assistants pull hours, phone, address and reviews from the Google Business profile.',
+          'Claim the profile; fill hours, phone, website link, categories, services and photos; keep it in sync with the site.')
+      : notRelevant('gbp', 'found', 'Google Business profile complete', 'high', siteType),
   );
   return out;
 }
@@ -224,7 +230,7 @@ function readableChecks({ pages, botProbes, browserProbe, httpProbe, rendered })
 
 // ---------- 3. Complete ----------
 
-function completeChecks({ pages, llms }) {
+function completeChecks({ pages, llms, siteType, markdownProbe }) {
   const out = [];
 
   // Key facts: present at all, and early enough to survive truncation.
@@ -241,23 +247,44 @@ function completeChecks({ pages, llms }) {
       }
     }
   }
-  const missing = ['phone', 'email', 'address', 'hours', 'price'].filter((k) => !facts[k]);
   const jsOnly = Object.entries(facts).filter(([, v]) => !v.inRawHtml).map(([k]) => k);
   const late = Object.entries(facts).filter(([, v]) => v.atToken > LIMIT).map(([k]) => k);
-  const contactMissing = !facts.phone && !facts.email;
-  const factStatus = contactMissing ? 'fail' : missing.length >= 3 || jsOnly.length || late.length ? 'warn' : 'pass';
-  out.push(
-    check('key_facts', 'complete', 'Key facts are on the page, near the top', 'high', 'low', factStatus,
-      [
-        contactMissing ? 'No phone number or email found in the page text.' : '',
-        missing.length && !contactMissing ? `Not found as text: ${missing.join(', ')}.` : '',
-        jsOnly.length ? `Only visible after JavaScript: ${jsOnly.join(', ')}.` : '',
-        late.length ? `Appear only far down the page (past ~${LIMIT} tokens), where agents may cut off: ${late.join(', ')}.` : '',
-        factStatus === 'pass' ? 'Contact details and other key facts are in the page text where agents read them.' : '',
-      ].filter(Boolean).join(' '),
-      'Put phone, email, address, opening hours and starting prices as plain text on the homepage or contact page (footer is fine), not in images, maps or widgets.',
-      { facts, missing }),
-  );
+  const hasContact = !!(facts.phone || facts.email);
+  const extras = [
+    jsOnly.length ? `Only visible after JavaScript: ${jsOnly.join(', ')}.` : '',
+    late.length ? `Appear only far down the page (past ~${LIMIT} tokens), where agents may cut off: ${late.join(', ')}.` : '',
+  ];
+
+  // Which facts matter depends on the kind of site.
+  if (siteType === 'docs' || siteType === 'blog') {
+    out.push(notRelevant('key_facts', 'complete', 'Key facts are on the page, near the top', 'high', siteType));
+  } else {
+    let factStatus;
+    let lead;
+    let fix;
+    if (siteType === 'local') {
+      const missing = ['phone', 'email', 'address', 'hours', 'price'].filter((k) => !facts[k]);
+      factStatus = !hasContact ? 'fail' : missing.length >= 3 ? 'warn' : 'pass';
+      lead = !hasContact ? 'No phone number or email found in the page text.' : missing.length ? `Not found as text: ${missing.join(', ')}.` : '';
+      fix = 'Put phone, email, address, opening hours and starting prices as plain text on the homepage or contact page (footer is fine), not in images, maps or widgets.';
+    } else if (siteType === 'store') {
+      factStatus = !facts.price ? 'fail' : !hasContact ? 'warn' : 'pass';
+      lead = [!facts.price ? 'No prices found as text, so agents can\'t compare or recommend products.' : '', !hasContact ? 'No support phone or email found.' : ''].filter(Boolean).join(' ');
+      fix = 'Show prices as text next to each product (not only in images or after picking options), and put a support email or phone in the footer.';
+    } else {
+      factStatus = !hasContact && !facts.price ? 'warn' : 'pass';
+      lead = !hasContact ? 'No contact email or phone found as text.' : '';
+      fix = siteType === 'saas'
+        ? 'Put a contact or support email on the site and show plan prices as text on the pricing page.'
+        : 'Put a contact email or phone on the site as plain text.';
+    }
+    if (factStatus === 'pass' && (jsOnly.length || late.length)) factStatus = 'warn';
+    out.push(
+      check('key_facts', 'complete', 'Key facts are on the page, near the top', siteType === 'local' || siteType === 'store' ? 'high' : 'medium', 'low', factStatus,
+        [lead, ...extras, factStatus === 'pass' ? 'Contact details and other key facts are in the page text where agents read them.' : ''].filter(Boolean).join(' '),
+        fix, { facts }),
+    );
+  }
 
   // Content hidden behind clicks
   const hidden = pages.filter((p) => p.rendered?.ok && (p.rendered.loadMore.length || p.rendered.collapsed > 3))
@@ -285,23 +312,43 @@ function completeChecks({ pages, llms }) {
       headRows),
   );
 
-  // Structured data
+  // Structured data: which schema types help depends on the kind of site.
+  const SCHEMA_BY_TYPE = {
+    local: { re: /LocalBusiness|Organization|Restaurant|Store|MedicalBusiness|Dentist|Physician|Clinic|School|EducationalOrganization|Hotel|ProfessionalService|AutoRepair|BeautySalon|HealthClub|FoodEstablishment/i, want: 'LocalBusiness (or the specific type: Restaurant, Dentist, Store…) with name, address, phone, hours, geo and sameAs links; FAQPage for FAQs' },
+    store: { re: /^(Product|Offer|AggregateOffer|ProductGroup)$|Organization|OnlineStore/i, want: 'Product with Offer (price, currency, availability) on product pages, Organization with contact details, BreadcrumbList for categories' },
+    docs: { re: /TechArticle|Article|HowTo|BreadcrumbList|FAQPage|SoftwareSourceCode|APIReference/i, want: 'TechArticle (or Article) with headline and dateModified on each page, BreadcrumbList for the section path' },
+    blog: { re: /Article|BlogPosting|NewsArticle|BreadcrumbList/i, want: 'Article or BlogPosting with headline, author, datePublished and dateModified on each post' },
+    saas: { re: /SoftwareApplication|WebApplication|Organization|Product|Offer|FAQPage/i, want: 'Organization, SoftwareApplication (with offers for your plans) and FAQPage for pricing questions' },
+    other: { re: /LocalBusiness|Organization|Product|Offer|Service|Article|FAQPage|Event|Corporation|Person/i, want: 'Organization (or the type that describes you) with name, logo, contact details and sameAs links' },
+  };
+  const want = SCHEMA_BY_TYPE[siteType] || SCHEMA_BY_TYPE.other;
   const types = [...new Set(pages.flatMap((p) => [...(p.parsed?.jsonLdTypes || []), ...(p.parsed?.microdataTypes || [])]))];
-  const useful = types.filter((t) => /LocalBusiness|Organization|Product|Offer|Service|Restaurant|Store|MedicalBusiness|Dentist|Physician|Clinic|School|EducationalOrganization|Hotel|FAQPage|Event|Menu|OpeningHours|Corporation|ProfessionalService|AutoRepair|BeautySalon|HealthClub/i.test(t));
+  const useful = types.filter((t) => want.re.test(t));
   const schemaStatus = useful.length ? 'pass' : types.length ? 'warn' : 'fail';
   out.push(
-    check('schema', 'complete', 'Structured data (schema.org)', 'high', 'low', schemaStatus,
-      schemaStatus === 'pass' ? `Found useful schema types: ${useful.join(', ')}.` : types.length ? `Only generic schema found (${types.join(', ')}); nothing describing the business, products or services.` : 'No structured data found. Agents have to guess the business name, address, hours and prices from the text.',
-      'Add JSON-LD: LocalBusiness (or the specific type: Restaurant, Dentist, Store…) with name, address, phone, hours, geo and sameAs links; Product/Offer for items with prices; FAQPage for FAQs.',
+    check('schema', 'complete', 'Structured data (schema.org)', siteType === 'docs' || siteType === 'blog' ? 'medium' : 'high', 'low', schemaStatus,
+      schemaStatus === 'pass' ? `Found useful schema types: ${useful.join(', ')}.` : types.length ? `Schema found (${types.join(', ')}), but none that describes what this site offers.` : 'No structured data found. Agents have to guess what the site offers from the text.',
+      `Add JSON-LD: ${want.want}.`,
       { types }),
   );
+
+  // Markdown copies: docs and blogs are read by agents as text, and Markdown is the cheapest form.
+  if (markdownProbe) {
+    const ok = markdownProbe.negotiated || !!markdownProbe.alternate;
+    out.push(
+      check('markdown', 'complete', 'Pages available as Markdown', 'low', 'low', ok ? 'pass' : 'warn',
+        ok ? `Agents can get a Markdown copy of the pages${markdownProbe.negotiated ? ' by asking for text/markdown' : ' through a linked Markdown version'}.` : 'Agents can only get the HTML. A Markdown copy of each page uses far fewer tokens, so more of it fits in what an agent reads.',
+        'Serve a Markdown version of each page: respond to "Accept: text/markdown" (Cloudflare and some hosts can do this for you), or publish page.md files and link them with <link rel="alternate" type="text/markdown">.',
+        markdownProbe),
+    );
+  }
 
   // llms.txt
   const llmsOk = llms.status === 200 && !/text\/html/i.test(llms.contentType) && llms.body.trim().length > 20;
   out.push(
-    check('llms_txt', 'complete', 'llms.txt file', 'low', 'low', llmsOk ? 'pass' : 'fail',
+    check('llms_txt', 'complete', 'llms.txt file', siteType === 'docs' ? 'medium' : 'low', 'low', llmsOk ? 'pass' : 'fail',
       llmsOk ? `llms.txt found (${llms.body.length} characters).` : 'No /llms.txt. It is a short Markdown map of what the business does and which pages matter.',
-      'Add /llms.txt: a title, one-paragraph summary, and links to the key pages (services, prices, contact, booking) with one line each.',
+      siteType === 'docs' ? 'Add /llms.txt: a title, a one-paragraph summary and links to the main guides and API reference, one line each (and /llms-full.txt with the full docs if you can).' : 'Add /llms.txt: a title, one-paragraph summary, and links to the key pages (services, prices, contact, booking) with one line each.',
       { status: llms.status }),
   );
   return out;
@@ -383,7 +430,8 @@ function usableChecks({ pages, rendered }) {
 
 // ---------- 5. Live AI test ----------
 
-function liveChecks({ live, businessName, liveOptions }) {
+function liveChecks({ live, businessName, liveOptions, siteType }) {
+  const VIS_FIX = siteType === 'local' ? VIS_FIX_LOCAL : VIS_FIX_ONLINE;
   const name = businessName;
   const manualVisibility = check('ai_visibility', 'live', 'Shows up when customers ask AI', 'high', 'medium', 'manual',
     'Ask ChatGPT, Perplexity and Gemini 5 questions a customer would ask (e.g. "best <service> in <area>", "<service> near <landmark> open on Sunday"). Record whether this site appears and which competitors do.',
@@ -393,7 +441,8 @@ function liveChecks({ live, businessName, liveOptions }) {
     `Ask each assistant "${name}: timings, phone number, address and price range?" and compare with the real details.`,
     ACC_FIX);
 
-  if (!live) return [manualVisibility, manualAccuracy];
+  const accuracyRelevant = siteType === 'local' || siteType === 'store';
+  if (!live) return [manualVisibility, accuracyRelevant ? manualAccuracy : notRelevant('ai_accuracy', 'live', 'AI gets the facts right', 'high', siteType)];
   if (!live.providers.length) {
     const note = ` (Live test skipped: no API keys set. Set ${live.missingKeys.join(', ')}.)`;
     return [{ ...manualVisibility, summary: manualVisibility.summary + note }, { ...manualAccuracy, summary: manualAccuracy.summary + note }];
@@ -412,7 +461,7 @@ function liveChecks({ live, businessName, liveOptions }) {
       (competitors ? ` Sources the assistants cited instead: ${competitors}.` : '');
   } else if (s.brandAsked) {
     visStatus = s.brandKnown === s.brandAsked ? 'pass' : s.brandKnown ? 'warn' : 'fail';
-    visSummary = `When asked about ${name} by name, ${s.brandKnown} of ${s.brandAsked} assistants found it. Add --service and --area to test real customer questions.`;
+    visSummary = `When asked about ${name} by name, ${s.brandKnown} of ${s.brandAsked} assistants found it. Say what the site offers to also test real customer questions.`;
   } else {
     visStatus = 'skip';
     visSummary = 'All live queries failed; see the errors in the JSON.';
@@ -420,7 +469,7 @@ function liveChecks({ live, businessName, liveOptions }) {
   if (s.brandAsked && s.visibilityAsked) visSummary += ` Asked by name, ${s.brandKnown} of ${s.brandAsked} assistants knew the business.`;
 
   let accStatus = 'skip';
-  let accSummary = 'Fact question failed for every assistant.';
+  let accSummary = siteType === 'local' || siteType === 'store' ? 'Fact question failed for every assistant.' : `Not checked for ${TYPE_LABEL[siteType] || 'this kind of site'}: there's no phone number or address to compare.`;
   if (s.factsAsked) {
     const notGiven = s.factsAsked - s.factsCorrect - s.factsWrong;
     accStatus = s.factsWrong ? 'fail' : s.factsCorrect === s.factsAsked ? 'pass' : 'warn';
@@ -434,5 +483,6 @@ function liveChecks({ live, businessName, liveOptions }) {
   ];
 }
 
-const VIS_FIX = 'Fix the failed checks above, then build citations: complete the Google Business profile and get listed and reviewed on the directories the assistants cite (Justdial, Practo, Zomato, Sulekha, local news).';
-const ACC_FIX = 'Wrong or missing facts usually trace back to the key-facts, schema and Google Business profile checks. Make the phone, address and hours identical everywhere.';
+const VIS_FIX_LOCAL = 'Fix the failed checks above, then build citations: complete the Google Business profile and get listed and reviewed on the directories the assistants cite (Justdial, Practo, Zomato, Sulekha, local news).';
+const VIS_FIX_ONLINE = 'Fix the failed checks above, then get mentioned on the sites the assistants cite instead: comparison and review sites, community forums (Reddit, Stack Overflow), GitHub and industry publications.';
+const ACC_FIX = 'Wrong or missing facts usually trace back to the key-facts and schema checks (and, for local businesses, the Google Business profile). Make the details identical everywhere they appear.';

@@ -26,6 +26,20 @@
         </div>
         <p class="field-error" id="url-error" role="alert"></p>
 
+        <div class="site-type">
+          <label for="site-type">Type of site</label>
+          <select id="site-type">
+            <option value="auto" selected>Detect automatically</option>
+            <option value="local">Local business: clinic, restaurant, shop, salon</option>
+            <option value="store">Online store</option>
+            <option value="docs">Documentation or help centre</option>
+            <option value="blog">Blog or news</option>
+            <option value="saas">Software or SaaS</option>
+            <option value="other">Other</option>
+          </select>
+          <span class="note-inline">Checks are chosen to fit the kind of site, so a docs site isn't asked for opening hours.</span>
+        </div>
+
         <div class="live">
           <label class="switch">
             <input type="checkbox" id="live" role="switch" aria-describedby="live-note">
@@ -36,11 +50,11 @@
 
           <div class="live-fields" id="live-fields" hidden>
             <div class="field">
-              <label for="service">What the business does</label>
+              <label for="service">What the site offers</label>
               <input id="service" type="text" placeholder="dental clinic" maxlength="100">
             </div>
             <div class="field">
-              <label for="area">Where it is</label>
+              <label for="area">Where it is <span class="optional">(optional for online businesses)</span></label>
               <input id="area" type="text" placeholder="Baner, Pune" maxlength="100">
             </div>
             <p class="assistants" id="assistants"></p>
@@ -57,7 +71,10 @@
 
     <section class="result" id="result" hidden>
       <div class="result-head">
-        <h2 id="result-title" tabindex="-1">Report</h2>
+        <div>
+          <h2 id="result-title" tabindex="-1">Report</h2>
+          <p class="result-type">Site type: <span id="result-type"></span>. Wrong? Pick the type above and run it again.</p>
+        </div>
         <div class="actions">
           <button type="button" id="print">Save as PDF</button>
           <a id="open-report" target="_blank" rel="noopener">Open full page</a>

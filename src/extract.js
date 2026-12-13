@@ -63,6 +63,18 @@ export function parseHtml(html, pageUrl) {
     emptyMount,
     declarativeTools,
     usesWebMcpImperative: /navigator\.modelContext/.test(scriptText),
+    // Signals for working out what kind of site this is (see classify.js).
+    signals: {
+      codeBlocks: $('pre').length + Math.floor($('code').length / 4),
+      articles: $('article').length,
+      timeTags: $('time[datetime]').length,
+      authorMeta: $('meta[name="author" i], [rel="author"], [itemprop="author"]').length > 0,
+      telLinks: $('a[href^="tel:"]').length,
+      mailtoLinks: $('a[href^="mailto:"]').length,
+      mapsEmbed: $('iframe[src*="google.com/maps"], iframe[src*="maps.google"], a[href*="maps.app.goo.gl"], a[href*="google.com/maps"]').length > 0,
+      markdownAlternate: $('link[rel="alternate"][type="text/markdown"]').attr('href') || null,
+      linkTexts: links.map((l) => l.text.toLowerCase()).filter(Boolean).slice(0, 400),
+    },
   };
 }
 

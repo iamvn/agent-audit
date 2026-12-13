@@ -64,6 +64,24 @@ const SITES = {
   },
 };
 
+// A developer-docs site, like developer.chrome.com: no phone, no address, lots of code.
+SITES.docs = {
+  '/robots.txt': () => ['text/plain', 'User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n'],
+  '/sitemap.xml': () => ['application/xml', '<urlset><url><loc>{origin}/</loc></url><url><loc>{origin}/docs/getting-started</loc></url><url><loc>{origin}/docs/api/tools</loc></url></urlset>'],
+  '/': () => ['text/html', page('WebKit Tools documentation | ToolKit Docs',
+    `<nav><a href="/docs/getting-started">Getting started</a><a href="/docs/api/tools">API reference</a></nav>
+     <main><h1>ToolKit documentation</h1><h2>Install</h2><pre><code>npm install toolkit</code></pre>
+     <p>${'ToolKit lets a page register tools that browser agents can call. '.repeat(12)}</p></main>`,
+    '<meta name="description" content="Guides and API reference for ToolKit: register tools on your page so browser agents can call them.">')],
+  '/docs/getting-started': () => ['text/html', page('Getting started | ToolKit Docs',
+    `<main><h1>Getting started</h1><h2>Install</h2><pre><code>npm install toolkit</code></pre><h2>Register a tool</h2><pre><code>toolkit.register({ name: 'search' })</code></pre>
+     <pre><code>toolkit.call('search')</code></pre><p>${'Each tool has a name, a description and an input schema. '.repeat(15)}</p></main>`,
+    '<meta name="description" content="Install ToolKit and register your first tool for browser agents in five minutes.">')],
+  '/docs/api/tools': () => ['text/html', page('Tools API reference | ToolKit Docs',
+    `<main><h1>Tools API</h1><h2>Parameters</h2><pre><code>register(options)</code></pre><h2>Returns</h2><pre><code>Promise&lt;void&gt;</code></pre><p>${'The options object accepts name, description and inputSchema. '.repeat(15)}</p></main>`,
+    '<meta name="description" content="API reference for registering, listing and calling ToolKit tools, with parameters and return values.">')],
+};
+
 export function startFixtures(basePort = 4600) {
   const servers = [];
   const urls = {};

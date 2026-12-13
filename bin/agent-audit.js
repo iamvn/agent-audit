@@ -13,6 +13,7 @@ Usage
 
 Options
   -p, --pages <n>     pages to scan per site (default 5)
+  -t, --type <type>   kind of site: auto (default), local, store, docs, blog, saas, other
   -o, --out <dir>     folder for reports (default ./reports)
       --no-render     skip the headless-Chrome checks (faster, less accurate)
       --brand <text>  name shown on the report (default "Agent-readiness audit")
@@ -21,8 +22,8 @@ Options
 
 Live AI test (asks real assistants with web search; needs API keys)
       --live            run it
-      --service <text>  what the business is, e.g. "dental clinic"
-      --area <text>     where, e.g. "Baner, Pune"
+      --service <text>  what the site offers, e.g. "dental clinic" or "browser AI APIs"
+      --area <text>     where, e.g. "Baner, Pune" (optional for online businesses)
       --query <text>    your own customer question (repeatable)
       --name <text>     business name, if the site title doesn't show it
   Keys (any you have): OPENAI_API_KEY, PERPLEXITY_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY
@@ -43,6 +44,7 @@ const { values, positionals } = parseArgs({
     file: { type: 'string', short: 'f' },
     help: { type: 'boolean', short: 'h', default: false },
     live: { type: 'boolean', default: false },
+    type: { type: 'string', short: 't', default: 'auto' },
     service: { type: 'string' },
     area: { type: 'string' },
     query: { type: 'string', multiple: true },
@@ -69,7 +71,7 @@ for (const target of targets) {
   if (!values.json) console.error(`\nAuditing ${target}`);
   try {
     const live = values.live ? { service: values.service, area: values.area, queries: values.query || [], name: values.name } : false;
-    const result = await audit(target, { maxPages: Math.max(1, Number(values.pages) || 5), render: !values['no-render'], live, log });
+    const result = await audit(target, { maxPages: Math.max(1, Number(values.pages) || 5), render: !values['no-render'], live, siteType: values.type, log });
     const slug = new URL(result.site.url).host.replace(/^www\./, '').replace(/[^a-z0-9.-]/gi, '_');
     const jsonPath = path.join(values.out, `${slug}.json`);
     const htmlPath = path.join(values.out, `${slug}.html`);
@@ -96,7 +98,7 @@ if (targets.length > 1) {
 
 function printSummary(r, htmlPath) {
   const icon = { pass: '✓', warn: '!', fail: '✗', manual: '?', skip: '-' };
-  console.error(`\n  ${r.site.host}: ${r.overall}/100 (${r.grade})`);
+  console.error(`\n  ${r.site.host}: ${r.overall}/100 (${r.grade}) · ${r.site.typeLabel}${r.site.typeConfidence === 'set by hand' ? ' (set by hand)' : ''}`);
   for (const c of r.categories) console.error(`    ${c.name.padEnd(14)} ${c.score == null ? 'manual' : String(c.score).padStart(3)}`);
   console.error('\n  Top fixes');
   r.topFixes.forEach((f, i) => console.error(`    ${i + 1}. ${icon[f.status]} ${f.title}: ${f.summary}`));

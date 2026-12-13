@@ -1,6 +1,6 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const STATUS_LABEL = { pass: 'Pass', warn: 'Needs work', fail: 'Fail', manual: 'To check', skip: 'Not checked' };
+const STATUS_LABEL = { pass: 'Pass', warn: 'Needs work', fail: 'Fail', manual: 'To check', skip: 'Skipped' };
 
 function scoreColor(s) {
   if (s == null) return 'var(--muted)';
@@ -61,7 +61,7 @@ header{display:flex;gap:28px;align-items:center;border-bottom:1px solid var(--li
 .ring div{width:96px;height:96px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:34px;font-weight:650}
 .kicker{color:var(--accent);font-weight:600;font-size:13px;letter-spacing:.02em}
 h1{margin:2px 0 4px;font-size:26px}h2{font-size:19px;margin:36px 0 12px}h3{font-size:16px;margin:28px 0 8px}
-.sub{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}.grade{font-weight:600}
+.sitetype{font-size:13.5px;margin-top:6px;color:#333}.sub{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}.grade{font-weight:600}
 .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-top:8px}
 .cat{border:1px solid var(--line);border-radius:10px;padding:12px}.cat-head{display:flex;justify-content:space-between;font-weight:600}
 .cat-score{font-size:20px}.bar{height:6px;background:var(--line);border-radius:3px;margin:8px 0}.bar div{height:100%;border-radius:3px}
@@ -88,7 +88,8 @@ ul.manual li{margin-bottom:6px}.yes{color:var(--good);font-weight:600}.no{color:
     <div class="kicker">${esc(brand.toUpperCase())}</div>
     <h1>${esc(r.site.host)}</h1>
     <div><span class="grade" style="color:${scoreColor(r.overall)}">${esc(r.grade)}</span> · ${esc(date)} · ${r.pages.length} page${r.pages.length === 1 ? '' : 's'} scanned${r.rendered ? '' : ' · browser checks skipped'}</div>
-    <div class="sub" style="margin:6px 0 0">How easily AI assistants like ChatGPT, Gemini, Claude and Perplexity can find this business, read its pages and act on them.</div>
+    <div class="sitetype">Site type: <b>${esc(r.site.typeLabel || 'Other')}</b>${r.site.typeConfidence === 'set by hand' ? ' (set by hand)' : r.site.typeReasons?.length ? `, detected from ${esc(r.site.typeReasons.slice(0, 3).join(', '))}` : ''}. Checks that don't apply to this kind of site are skipped.</div>
+    <div class="sub" style="margin:6px 0 0">How easily AI assistants like ChatGPT, Gemini, Claude and Perplexity can find this site, read its pages and act on them.</div>
   </div>
 </header>
 

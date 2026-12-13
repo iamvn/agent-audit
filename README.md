@@ -58,6 +58,9 @@ node bin/agent-audit.js smilecare.example.com
 node bin/agent-audit.js --file sites.txt --pages 5 --out reports
 
 # your name and number on the report footer
+# set the site type yourself
+node bin/agent-audit.js developer.chrome.com/docs --type docs
+
 node bin/agent-audit.js example.com --brand "Vinay Bharti · Agent-readiness audit" --contact "WhatsApp +91 9xxxx xxxxx"
 ```
 
@@ -104,6 +107,18 @@ Each site produces `reports/<host>.html` (open it in a browser, or use Print →
 | **Usable** | Buttons and links with no readable name, clickable divs posing as buttons, unlabeled form fields, popups covering the page, WebMCP forms | Lighthouse accessibility and agentic browsing scores |
 | **Live AI test** | With `--live`: shown or cited for customer questions in ChatGPT, Perplexity, Gemini and Claude, competitors cited instead, phone and pincode accuracy | Without `--live` or API keys, the same questions to ask by hand |
 
+**Site types.** The audit first works out what kind of site it is: local business, online store, documentation, blog or news, software/SaaS, or other. It decides from schema, page addresses (`/docs`, `/blog`), code samples, prices, "add to cart" and sign-up links, phone numbers and addresses, and business words in the title. Checks that don't fit the type are skipped:
+
+| Type | What changes |
+| --- | --- |
+| Local business | Everything above, plus the Google Business profile and a phone and address check against the assistants' answers |
+| Online store | Prices must be on the page as text; schema should be Product/Offer; the fact check asks for support contact |
+| Documentation | No phone, address or Google Business checks; llms.txt counts more; adds a "pages available as Markdown" check |
+| Blog or news | Like documentation, with Article/BlogPosting schema |
+| Software or SaaS, Other | Contact details are a soft check only; no fact check |
+
+Set the type yourself with `--type local|store|docs|blog|saas|other` on the command line, or with the "Type of site" picker on the website.
+
 **Scoring:** high-impact checks count 3, medium 2, low 1. A pass scores 1, "needs work" 0.5, a fail 0. Manual and skipped checks aren't scored. Top fixes are ordered by score gained, with the cheaper fix first when two are tied.
 
 Grades: 85+ Agent-ready · 65+ Mostly ready · 40+ Needs work · below 40 Hard for agents.
@@ -117,6 +132,7 @@ src/http.js          fetch as a bot or browser, challenge-page detection
 src/discover.js      robots.txt, sitemap, page selection
 src/extract.js       HTML parsing, text, schema, fact patterns (Indian phone formats, ₹ prices, pincodes)
 src/render.js        headless Chrome: rendered text, accessibility checks, overlays, links
+src/classify.js      site-type detection
 src/checks.js        all checks
 src/score.js         scores, grade, top fixes
 src/live.js          live AI test: provider calls, citation parsing, fact comparison

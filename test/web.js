@@ -23,6 +23,9 @@ try {
   await page.goto(APP);
   await page.screenshot({ path: 'test/out/web-1-home.png' });
 
+  // Site type defaults to automatic detection.
+  assert.equal(await page.inputValue('#site-type'), 'auto');
+
   // Toggle is off by default and the extra fields are hidden.
   assert.equal(await page.isChecked('#live'), false);
   assert.equal(await page.isHidden('#live-fields'), true);
@@ -48,6 +51,8 @@ try {
   assert.ok(!(await frame.textContent('body')).includes('Live AI test\n') && !(await frame.$('text=Asked through each assistant')), 'no live section when toggle is off');
   assert.equal(mock.calls.length, 0, 'no AI calls with toggle off');
   assert.match(await page.textContent('#result-title'), /localhost/);
+  assert.equal(await page.textContent('#result-type'), 'Online store'); // the SPA fixture
+  assert.ok((await frame.textContent('body')).includes('Site type: Online store'));
 
   // JSON download works.
   const json = await page.evaluate(async () => (await fetch(document.getElementById('download-json').href)).json());
@@ -60,7 +65,7 @@ try {
   assert.equal(await page.isVisible('#live-fields'), true);
   await page.fill('#url', 'localhost:4900');
   await page.click('#run');
-  assert.match(await page.textContent('#url-error'), /add what the business does/);
+  assert.match(await page.textContent('#url-error'), /add what the site offers/);
   await page.fill('#service', 'dental clinic');
   await page.fill('#area', 'Baner, Pune');
   await page.screenshot({ path: 'test/out/web-4-live-form.png' });
