@@ -84,6 +84,16 @@ try {
   assert.equal(res.status, 400);
   strict.close();
 
+  // Footer and About page
+  assert.match(await page.textContent('.site-footer'), /© \d{4} Vinay Bharti/);
+  await page.click('.site-footer a[href="/about"]');
+  await page.waitForURL(/\/about$/);
+  assert.match(await page.textContent('h1'), /second kind of visitor/);
+  assert.ok(await page.isVisible('text=What the audit does'));
+  assert.ok(await page.isVisible("text=What's next"));
+  await page.screenshot({ path: 'test/out/web-7-about.png', fullPage: true });
+  assert.equal((await fetch(APP + 'missing-page')).status, 404);
+
   // Mobile layout
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await phone.goto(APP);

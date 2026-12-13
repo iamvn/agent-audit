@@ -123,7 +123,9 @@ export function createServer({
 }
 
 async function serveStatic(pathname, res) {
-  const file = path.normalize(path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname));
+  // Clean URLs: /about serves about.html.
+  const name = pathname === '/' ? 'index.html' : path.extname(pathname) ? pathname : `${pathname.replace(/\/$/, '')}.html`;
+  const file = path.normalize(path.join(PUBLIC_DIR, name));
   if (!file.startsWith(PUBLIC_DIR)) return text(res, 404, 'Not found');
   try {
     const data = await readFile(file);

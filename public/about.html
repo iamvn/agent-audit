@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About Agent audit</title>
+  <meta name="description" content="Agent audit checks whether AI assistants like ChatGPT, Gemini, Claude and Perplexity can find, read and use a website, and lists what to fix. What it does today and what's planned next.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main>
+    <header class="page-head">
+      <h1>Websites now have a second kind of visitor.</h1>
+      <p class="lede">People increasingly ask ChatGPT, Gemini, Claude or Perplexity instead of searching, and the assistant visits websites on their behalf. Agent audit shows how your site looks to those assistants and what to change so they can find it, read it and use it.</p>
+    </header>
+
+    <div class="prose">
+      <h2>What the audit does</h2>
+      <p>Enter a website address and the audit scans the homepage and up to four of its most useful pages, such as contact, services, pricing or booking. It visits them the way AI assistants do, both as a simple fetcher and in a real browser, and gives a score out of 100 with the five fixes that matter most.</p>
+
+      <ul class="services">
+        <li><b>Found</b>Checks that AI search bots are allowed in, that a sitemap exists and that each page has a clear title and description, since that is what an assistant reads before choosing which sites to open.</li>
+        <li><b>Readable</b>Compares what an assistant sees without JavaScript with what a person sees in a browser, and tests whether the server blocks the ChatGPT, Claude and Perplexity bots or shows them a captcha.</li>
+        <li><b>Complete</b>Looks for the facts an assistant needs, written as text: prices for a store, phone and opening hours for a local business. It also checks for structured data and llms.txt.</li>
+        <li><b>Usable</b>Checks that buttons and form fields are labelled, so an assistant browsing for someone can book, enquire or buy without guessing.</li>
+        <li><b>Live AI test</b>Optionally asks the assistants real customer questions, records whether the site comes up and which sites they recommend instead, and compares the phone number and address they give with the site.</li>
+        <li><b>Fits the kind of site</b>Works out whether the site is a local business, online store, documentation, blog, software product or something else, and only runs the checks that make sense for it. A docs site isn't asked for opening hours.</li>
+      </ul>
+
+      <p>The report is written in plain language, with what's wrong and how to fix it, and can be saved as a PDF to share with whoever runs the website.</p>
+
+      <h2>Who it's for</h2>
+      <p>Small businesses that depend on being found: clinics, restaurants, shops, coaching centres and online stores. It's also for the developers and agencies who build their websites and want a quick check before launch.</p>
+
+      <h2>What's next</h2>
+      <p>These are the plans being worked on. They aren't available yet.</p>
+      <ul class="roadmap">
+        <li><b>Saved reports with a shareable link,</b> so a business owner can open their report any time and see how it changes after fixes.</li>
+        <li><b>Monitoring,</b> with a monthly re-scan and alerts when the score drops or the AI assistants stop recommending the site.</li>
+        <li><b>One-click fixes for common platforms,</b> including WordPress, Shopify and Next.js. These would add schema, llms.txt and Markdown versions of pages, and label buttons and forms.</li>
+        <li><b>Agent-ready actions with WebMCP,</b> to turn a site's booking, enquiry and search forms into tools that browser agents can call directly, as Chrome's WebMCP standard rolls out.</li>
+        <li><b>Competitor comparison,</b> to audit the sites the assistants recommend instead and show what they do differently.</li>
+        <li><b>Developer tools,</b> including a command-line scanner for build pipelines, an MCP server so coding assistants can run the audit, and a browser extension.</li>
+        <li><b>Reports in Hindi</b> and other Indian languages.</li>
+      </ul>
+
+      <a class="cta-link" href="/">Audit a website</a>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <nav aria-label="Footer">
+        <a href="/">Run an audit</a>
+        <a href="/about" aria-current="page">About</a>
+      </nav>
+      <p>© <span class="year">2026</span> Vinay Bharti. All rights reserved.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('.year').forEach((el) => (el.textContent = new Date().getFullYear()));
+  </script>
+</body>
+</html>

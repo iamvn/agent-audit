@@ -12,6 +12,8 @@ const current = $('current');
 const resultEl = $('result');
 const frame = $('report');
 
+document.querySelectorAll('.year').forEach((el) => (el.textContent = new Date().getFullYear()));
+
 let reportUrl = null;
 let jsonUrl = null;
 
